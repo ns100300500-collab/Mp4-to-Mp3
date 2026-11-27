@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MP4 থেকে MP3 অডিও এক্সট্রাক্টর</title>
+    <!-- Tailwind CSS লোড করা হচ্ছে -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- আসল MP3 এনকোডিংয়ের জন্য lamejs লাইব্রেরি -->
+    <script src="https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js"></script>
+    <!-- বাংলা ও আধুনিক ফন্ট (Hind Siliguri এবং Inter) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Hind Siliguri"', '"Inter"', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col justify-between selection:bg-indigo-500 selection:text-white">
+
+    <!-- হেডার সেকশন -->
+    <header class="bg-slate-900/80 backdrop-blur-md border-b border-slate-800 sticky top-0 z-10">
+        <div class="max-w-xl mx-auto px-4 py-4 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-600 to-purple-500 flex items-center justify-center shadow-lg shadow-indigo-500/20">
+                    <!-- মিউজিক নোট আইকন -->
+                    <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3"></path>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-xl font-bold tracking-tight text-white leading-tight">MP4 থেকে MP3</h1>
+                    <p class="text-xs text-slate-400">দ্রুত এবং নিরাপদ অডিও এক্সট্রাক্টর</p>
+                </div>
+            </div>
+            <span class="text-xs font-medium px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                ১০০% অফলাইন প্রসেসিং
+            </span>
+        </div>
+    </header>
+
+    <!-- মূল কন্টেন্ট এলাকা -->
+    <main class="flex-grow max-w-xl w-full mx-auto px-4 py-6 sm:py-8 space-y-6">
+
+        <!-- কাস্টম নোটিফিকেশন / মেসেজ বক্স (alert এর পরিবর্তে) -->
+        <div id="messageBox" class="hidden rounded-2xl p-4 border text-sm font-medium flex items-start gap-3 transition-all duration-300">
+            <div id="messageIcon" class="mt-0.5 shrink-0"></div>
+            <div id="messageText" class="flex-grow leading-relaxed"></div>
+            <button onclick="hideMessage()" class="text-slate-400 hover:text-white p-1 rounded-lg">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                </svg>
+            </button>
+        </div>
+
+        <!-- ধাপ ১: ভিডিও নির্বাচন কার্ড -->
+        <section class="bg-slate-900 border border-slate-800 rounded-3xl p-5 sm:p-6 shadow-xl">
+            <div class="text-center space-y-4">
+                <div class="w-16 h-16 mx-auto rounded-2xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-indigo-400">
+                    <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"></path>
+                    </svg>
+                </div>
+                
+                <div>
+                    <h2 class="text-lg sm:text-xl font-semibold text-white">আপনার ভিডিও ফাইল নির্বাচন করুন</h2>
+                    <p class="text-sm text-slate-400 mt-1">ফোন বা ডিভাইস থেকে একটি MP4 ভিডিও বেছে নিন</p>
+                </div>
+
+                <!-- লুকানো ফাইল ইনপুট -->
+                <input type="file" id="videoInput" accept="video/mp4,video/*" class="hidden" />
+
+                <!-- ফাইল নির্বাচনের বড় মোবাইল-ফ্রেন্ডলি বাটন -->
+                <button id="selectBtn" type="button" class="w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 active:scale-[0.99] text-white font-semibold text-base sm:text-lg shadow-lg shadow-indigo-600/25 transition-all flex items-center justify-center gap-3 cursor-pointer">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path>
+                    </svg>
+                    <span>ভিডিও নির্বাচন করুন (MP4)</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- ধাপ ২: ভিডিও প্রিভিউ এবং ফাইল তথ্য (ফাইল সিলেক্ট করলে দেখাবে) -->
+        <section id="videoSection" class="hidden bg-slate-900 border border-slate-800 rounded-3xl p-5 sm:p-6 shadow-xl space-y-5">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                <h3 class="font-semibold text-base text-slate-200 flex items-center gap-2">
+                    <span class="w-2.5 h-2.5 rounded-full bg-indigo-500"></span>
+                    নির্বাচিত ভিডিও প্রিভিউ
+                </h3>
+                <button id="resetBtn" type="button" class="text-xs text-slate-400 hover:text-rose-400 px-2.5 py-1.5 rounded-xl bg-slate-800/80 transition">
+                    পরিবর্তন করুন
+                </button>
+            </div>
+
+            <!-- ভিডিও প্লেয়ার -->
+            <div class="rounded-2xl overflow-hidden bg-black border border-slate-800">
+                <video id="videoPreview" controls playsinline class="w-full max-h-64 mx-auto object-contain"></video>
+            </div>
+
+            <!-- ফাইলের বিবরণ -->
+            <div class="grid grid-cols-2 gap-3 bg-slate-950/60 p-3.5 rounded-2xl border border-slate-800/80 text-sm">
+                <div class="col-span-2">
+                    <span class="text-xs text-slate-400 block">ফাইলের নাম</span>
+                    <span id="fileName" class="font-medium text-slate-200 break-all line-clamp-1">-</span>
+                </div>
+                <div>
+                    <span class="text-xs text-slate-400 block">ফাইল সাইজ</span>
+                    <span id="fileSize" class="font-medium text-indigo-400">-</span>
+                </div>
+                <div>
+                    <span class="text-xs text-slate-400 block">ভিডিওর দৈর্ঘ্য</span>
+                    <span id="fileDuration" class="font-medium text-purple-400">হিসাব করা হচ্ছে...</span>
+                </div>
+            </div>
+
+            <!-- অডিও আলাদা করার বাটন -->
+            <button id="extractBtn" type="button" class="w-full py-4 px-6 rounded-2xl bg-emerald-600 hover:bg-emerald-500 active:scale-[0.99] text-white font-semibold text-base sm:text-lg shadow-lg shadow-emerald-600/20 transition-all flex items-center justify-center gap-2.5 cursor-pointer">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"></path>
+                </svg>
+                <span>ভয়েস আলাদা করুন (MP3 তৈরি করুন)</span>
+            </button>
+        </section>
+
+        <!-- ধাপ ৩: প্রোগ্রেস বার (প্রসেসিং চলাকালীন দেখাবে) -->
+        <section id="progressSection" class="hidden bg-slate-900 border border-slate-800 rounded-3xl p-5 sm:p-6 shadow-xl space-y-4">
+            <div class="flex items-center justify-between text-sm">
+                <span id="progressStatus" class="font-medium text-indigo-300 flex items-center gap-2">
+                    <svg class="animate-spin h-4 w-4 text-indigo-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                    </svg>
+                    অডিও ডিকোড করা হচ্ছে...
+                </span>
+                <span id="progressPercent" class="font-bold text-white">0%</span>
+            </div>
+            
+            <div class="w-full bg-slate-800 rounded-full h-3.5 overflow-hidden p-0.5">
+                <div id="progressBar" class="bg-gradient-to-r from-indigo-500 via-purple-500 to-emerald-500 h-full rounded-full transition-all duration-200" style="width: 0%"></div>
+            </div>
+            <p class="text-xs text-slate-400 text-center">দয়া করে পেজটি বন্ধ করবেন না, আপনার ডিভাইসেই অডিও রূপান্তর হচ্ছে।</p>
+        </section>
+
+        <!-- ধাপ ৪: ফলাফল, অডিও প্লেয়ার এবং ডাউনলোড বাটন -->
+        <section id="resultSection" class="hidden bg-gradient-to-b from-slate-900 to-slate-900/90 border border-emerald-500/30 rounded-3xl p-5 sm:p-6 shadow-xl space-y-5">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+                    </svg>
+                </div>
+                <div>
+                    <h3 class="text-lg font-bold text-white">MP3 অডিও তৈরি সম্পন্ন!</h3>
+                    <p id="mp3InfoText" class="text-xs text-emerald-400">ফাইল সাইজ: -</p>
+                </div>
+            </div>
+
+            <!-- অডিও প্রিভিউ প্লেয়ার -->
+            <div class="bg-slate-950 p-3.5 rounded-2xl border border-slate-800 space-y-2">
+                <span class="text-xs text-slate-400 block px-1">অডিও শুনে দেখুন (প্রিভিউ):</span>
+                <audio id="audioPreview" controls class="w-full h-11 rounded-xl"></audio>
+            </div>
+
+            <!-- সেভ / ডাউনলোড বাটন -->
+            <a id="downloadBtn" href="#" download="extracted_audio.mp3" class="w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 active:scale-[0.99] text-white font-bold text-base sm:text-lg shadow-lg shadow-emerald-600/25 transition-all flex items-center justify-center gap-3">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
+                </svg>
+                <span>MP3 ফাইল সেভ করুন</span>
+            </a>
+        </section>
+
+    </main>
+
+    <!-- ফুটার -->
+    <footer class="text-center py-6 px-4 text-xs text-slate-500 border-t border-slate-900">
+        <p>আপনার কোনো ভিডিও সার্ভারে আপলোড হয় না। সম্পূর্ণ প্রক্রিয়াটি আপনার ফোনের ব্রাউজারে সম্পন্ন হয়।</p>
+    </footer>
+
+    <!-- জাভাস্ক্রিপ্ট লজিক -->
+    <script>
+        // প্রয়োজনীয় DOM এলিমেন্টগুলো সংগ্রহ করা
+        const videoInput = document.getElementById('videoInput');
+        const selectBtn = document.getElementById('selectBtn');
+        const resetBtn = document.getElementById('resetBtn');
+        const videoSection = document.getElementById('videoSection');
+        const videoPreview = document.getElementById('videoPreview');
+        const fileNameEl = document.getElementById('fileName');
+        const fileSizeEl = document.getElementById('fileSize');
+        const fileDurationEl = document.getElementById('fileDuration');
+        const extractBtn = document.getElementById('extractBtn');
+        
+        const progressSection = document.getElementById('progressSection');
+        const progressStatus = document.getElementById('progressStatus');
+        const progressPercent = document.getElementById('progressPercent');
+        const progressBar = document.getElementById('progressBar');
+        
+        const resultSection = document.getElementById('resultSection');
+        const audioPreview = document.getElementById('audioPreview');
+        const downloadBtn = document.getElementById('downloadBtn');
+        const mp3InfoText = document.getElementById('mp3InfoText');
+
+        const messageBox = document.getElementById('messageBox');
+        const messageText = document.getElementById('messageText');
+        const messageIcon = document.getElementById('messageIcon');
+
+        let selectedFile = null;
+        let currentVideoUrl = null;
+        let currentAudioUrl = null;
+
+        // কাস্টম মেসেজ দেখানোর ফাংশন (alert এর বিকল্প)
+        function showMessage(text, type = 'error') {
+            messageBox.classList.remove('hidden', 'bg-rose-500/10', 'border-rose-500/30', 'text-rose-300', 'bg-amber-500/10', 'border-amber-500/30', 'text-amber-300');
+            
+            if (type === 'error') {
+                messageBox.classList.add('bg-rose-500/10', 'border-rose-500/30', 'text-rose-300');
+                messageIcon.innerHTML = `<svg class="w-5 h-5 text-rose-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>`;
+            } else {
+                messageBox.classList.add('bg-amber-500/10', 'border-amber-500/30', 'text-amber-300');
+                messageIcon.innerHTML = `<svg class="w-5 h-5 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>`;
+            }
+            messageText.textContent = text;
+        }
+
+        function hideMessage() {
+            messageBox.classList.add('hidden');
+        }
+
+        // বাইট থেকে মেগাবাইট/কিলোবাইটে রূপান্তর
+        function formatBytes(bytes) {
+            if (bytes === 0) return '0 Bytes';
+            const k = 1024;
+            const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+        }
+
+        // সেকেন্ড থেকে মিনিট:সেকেন্ড ফরম্যাট
+        function formatDuration(seconds) {
+            if (isNaN(seconds) || !isFinite(seconds)) return 'অজানা';
+            const mins = Math.floor(seconds / 60);
+            const secs = Math.floor(seconds % 60);
+            return `${mins} মিনিট ${secs < 10 ? '0' : ''}${secs} সেকেন্ড`;
+        }
+
+        // বাটনে ক্লিক করলে ফাইল ইনপুট ট্রিগার হবে
+        selectBtn.addEventListener('click', () => {
+            videoInput.click();
+        });
+
+        resetBtn.addEventListener('click', () => {
+            videoInput.click();
+        });
+
+        // ভিডিও ফাইল সিলেক্ট করার পর ইভেন্ট
+        videoInput.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            hideMessage();
+
+            // ফাইল টাইপ যাচাই
+            if (!file.type.startsWith('video/')) {
+                showMessage('অনুগ্রহ করে একটি সঠিক ভিডিও ফাইল (MP4) নির্বাচন করুন।');
+                return;
+            }
+
+            selectedFile = file;
+
+            // আগের URL মেমোরি থেকে পরিষ্কার করা
+            if (currentVideoUrl) URL.revokeObjectURL(currentVideoUrl);
+            if (currentAudioUrl) URL.revokeObjectURL(currentAudioUrl);
+
+            // ফলাফল এবং প্রোগ্রেস সেকশন লুকানো
+            resultSection.classList.add('hidden');
+            progressSection.classList.add('hidden');
+            extractBtn.disabled = false;
+            extractBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+
+            // ভিডিও প্রিভিউ সেট করা
+            currentVideoUrl = URL.createObjectURL(file);
+            videoPreview.src = currentVideoUrl;
+            
+            fileNameEl.textContent = file.name;
+            fileSizeEl.textContent = formatBytes(file.size);
+            fileDurationEl.textContent = 'লোড হচ্ছে...';
+
+            videoPreview.onloadedmetadata = () => {
+                fileDurationEl.textContent = formatDuration(videoPreview.duration);
+            };
+
+            videoSection.classList.remove('hidden');
+            // মোবাইলে স্মুথ স্ক্রল করে প্রিভিউতে নিয়ে যাওয়া
+            videoSection.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        });
+
+        // প্রোগ্রেস আপডেট ফাংশন
+        function updateProgress(percent, statusText) {
+            progressBar.style.width = `${percent}%`;
+            progressPercent.textContent = `${percent}%`;
+            if (statusText) {
+                progressStatus.innerHTML = `
+                    <svg class="animate-spin h-4 w-4 text-indigo-400 shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                    </svg>
+                    <span>${statusText}</span>
+                `;
+            }
+        }
+
+        // Float32Array অডিও স্যাম্পলকে 16-bit PCM Int16Array তে রূপান্তর
+        function floatTo16BitPCM(float32Array) {
+            const int16Array = new Int16Array(float32Array.length);
+            for (let i = 0; i < float32Array.length; i++) {
+                let s = Math.max(-1, Math.min(1, float32Array[i]));
+                int16Array[i] = s < 0 ? s * 0x8000 : s * 0x7FFF;
+            }
+            return int16Array;
+        }
+
+        // অডিও আলাদা করে MP3 তৈরির মূল প্রক্রিয়া
+        extractBtn.addEventListener('click', async () => {
+            if (!selectedFile) {
+                showMessage('প্রথমে একটি ভিডিও নির্বাচন করুন।');
+                return;
+            }
+
+            if (typeof lamejs === 'undefined') {
+                showMessage('MP3 এনকোডার লাইব্রেরি লোড হতে সমস্যা হয়েছে। ইন্টারনেট সংযোগ পরীক্ষা করে পেজটি রিফ্রেশ করুন।');
+                return;
+            }
+
+            try {
+                hideMessage();
+                extractBtn.disabled = true;
+                extractBtn.classList.add('opacity-50', 'cursor-not-allowed');
+                resultSection.classList.add('hidden');
+                progressSection.classList.remove('hidden');
+                progressSection.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+
+                updateProgress(10, 'ভিডিও ফাইল পড়া হচ্ছে...');
+
+                // ১. ফাইলটি ArrayBuffer হিসেবে পড়া
+                const arrayBuffer = await selectedFile.arrayBuffer();
+                updateProgress(25, 'ভিডিও থেকে অডিও ট্র্যাক আলাদা করা হচ্ছে...');
+
+                // ২. Web Audio API ব্যবহার করে অডিও ডিকোড করা
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                const audioCtx = new AudioCtx();
+                
+                let audioBuffer;
+                try {
+                    audioBuffer = await audioCtx.decodeAudioData(arrayBuffer);
+                } catch (decodeErr) {
+                    throw new Error('এই ভিডিওটিতে কোনো অডিও নেই অথবা ফরম্যাটটি ব্রাউজারে সাপোর্ট করছে না।');
+                }
+
+                updateProgress(40, 'MP3 ফরম্যাটে এনকোড করা হচ্ছে...');
+
+                // ৩. lamejs দিয়ে AudioBuffer কে আসল MP3 তে এনকোড করা
+                const numChannels = Math.min(audioBuffer.numberOfChannels, 2); // সর্বোচ্চ স্টেরিও (২ চ্যানেল)
+                const sampleRate = audioBuffer.sampleRate;
+                const kbps = 128; // স্ট্যান্ডার্ড 128kbps কোয়ালিটি
+                
+                const mp3Encoder = new lamejs.Mp3Encoder(numChannels, sampleRate, kbps);
+                const mp3Data = [];
+
+                const leftSamples = floatTo16BitPCM(audioBuffer.getChannelData(0));
+                const rightSamples = numChannels > 1 ? floatTo16BitPCM(audioBuffer.getChannelData(1)) : null;
+
+                const sampleBlockSize = 1152; // MP3 ফ্রেম সাইজ
+                const totalSamples = leftSamples.length;
+
+                // ব্রাউজার যাতে হ্যাং না করে সেজন্য চাঙ্ক (Chunk) আকারে অ্যাসিঙ্ক্রোনাস এনকোডিং
+                let currentIndex = 0;
+                const chunkIterations = 400; // প্রতি ধাপে কতগুলো ব্লক প্রসেস হবে
+
+                function encodeChunk() {
+                    return new Promise((resolve) => {
+                        function processBatch() {
+                            let count = 0;
+                            while (currentIndex < totalSamples && count < chunkIterations) {
+                                const leftChunk = leftSamples.subarray(currentIndex, currentIndex + sampleBlockSize);
+                                let mp3buf;
+
+                                if (numChannels === 2 && rightSamples) {
+                                    const rightChunk = rightSamples.subarray(currentIndex, currentIndex + sampleBlockSize);
+                                    mp3buf = mp3Encoder.encodeBuffer(leftChunk, rightChunk);
+                                } else {
+                                    mp3buf = mp3Encoder.encodeBuffer(leftChunk);
+                                }
+
+                                if (mp3buf.length > 0) {
+                                    mp3Data.push(mp3buf);
+                                }
+
+                                currentIndex += sampleBlockSize;
+                                count++;
+                            }
+
+                            // প্রোগ্রেস আপডেট (৪০% থেকে ৯৫% পর্যন্ত)
+                            const encodeProgress = 40 + Math.floor((currentIndex / totalSamples) * 55);
+                            updateProgress(Math.min(encodeProgress, 95), 'MP3 ফাইল তৈরি হচ্ছে...');
+
+                            if (currentIndex < totalSamples) {
+                                // পরবর্তী ব্যাচের জন্য UI থ্রেডকে সময় দেওয়া
+                                setTimeout(processBatch, 0);
+                            } else {
+                                // অবশিষ্ট বাফার ফ্লাশ করা
+                                const finalBuf = mp3Encoder.flush();
+                                if (finalBuf.length > 0) {
+                                    mp3Data.push(finalBuf);
+                                }
+                                resolve();
+                            }
+                        }
+                        processBatch();
+                    });
+                }
+
+                await encodeChunk();
+
+                // AudioContext বন্ধ করা
+                if (audioCtx.state !== 'closed') {
+                    await audioCtx.close();
+                }
+
+                updateProgress(100, 'সম্পন্ন হয়েছে!');
+
+                // ৪. MP3 Blob এবং ডাউনলোড লিংক তৈরি
+                const mp3Blob = new Blob(mp3Data, { type: 'audio/mp3' });
+                if (currentAudioUrl) URL.revokeObjectURL(currentAudioUrl);
+                currentAudioUrl = URL.createObjectURL(mp3Blob);
+
+                // মূল ফাইলের নাম থেকে .mp3 এক্সটেনশন তৈরি
+                const baseName = selectedFile.name.replace(/\.[^/.]+$/, "");
+                const outputFileName = `${baseName}_audio.mp3`;
+
+                audioPreview.src = currentAudioUrl;
+                downloadBtn.href = currentAudioUrl;
+                downloadBtn.download = outputFileName;
+                mp3InfoText.textContent = `ফাইলের নাম: ${outputFileName} • সাইজ: ${formatBytes(mp3Blob.size)}`;
+
+                // সামান্য বিরতি দিয়ে রেজাল্ট কার্ড দেখানো
+                setTimeout(() => {
+                    progressSection.classList.add('hidden');
+                    resultSection.classList.remove('hidden');
+                    resultSection.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                }, 400);
+
+            } catch (error) {
+                console.error(error);
+                progressSection.classList.add('hidden');
+                showMessage(error.message || 'অডিও আলাদা করার সময় একটি ত্রুটি হয়েছে। অন্য ভিডিও দিয়ে চেষ্টা করুন।');
+            } finally {
+                extractBtn.disabled = false;
+                extractBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+            }
+        });
+    </script>
+</body>
+</html>
